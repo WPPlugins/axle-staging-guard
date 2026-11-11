@@ -4,7 +4,7 @@ Tags: staging, environment, email, noindex, development
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,12 +35,12 @@ Axle Staging Guard prevents all three, on every copy that is not the live site.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
-Part of Axle by AryanX, a family of plugins for running WordPress sites safely.
+Part of [Axle](https://axlewp.com/) by AryanX, a family of free plugins for running WordPress sites safely.
 
 = How it knows which copy is live =
 
 1. If `WP_ENVIRONMENT_TYPE` is set in wp-config.php or in the server environment, it uses that. This is the WordPress standard, and many hosts set it for you.
-2. Otherwise, use the **production lock**: on the live site, go to Tools > Axle Staging Guard and click "This is the live site". From then on, any copy of the database running on a different domain is treated as staging, with no wp-config.php change.
+2. Otherwise, use the **production lock**: on the live site, go to Tools > Staging Guard and click "This is the live site". From then on, any copy of the database running on a different domain is treated as staging, with no wp-config.php change.
 
 The lock stores a hash of the live domain instead of the domain itself. Migration tools that search and replace the domain name in the database leave the hash alone, so the lock survives the copy to staging.
 
@@ -68,8 +68,6 @@ Fix the email behaviour per environment, so a database copy cannot change it:
 
 **Try it before you install.** [try.axlewp.com/axle-staging-guard](https://try.axlewp.com/axle-staging-guard) opens a private WordPress in your browser with this plugin and some demo content.
 
-Part of [Axle](https://axlewp.com/), a family of free plugins for running WordPress sites safely.
-
 == Frequently Asked Questions ==
 
 = Does it work with SMTP plugins? =
@@ -90,7 +88,7 @@ Use the `axle_staging_guard_environment` filter. It receives an array with `type
 
 = What if the live site moves to a new domain? =
 
-Then the production lock no longer matches, and the live site would count as staging. Axle Staging Guard warns about this on every admin screen and in Site Health, so it does not go unnoticed. Lock the new domain from Tools > Axle Staging Guard, or list every live domain in `AXLE_STAGING_GUARD_PRODUCTION_HOSTS` so a move never trips it. `www.` and the bare domain already count as the same.
+Then the production lock no longer matches, and the live site would count as staging. Axle Staging Guard warns about this on every admin screen and in Site Health, so it does not go unnoticed. Lock the new domain from Tools > Staging Guard, or list every live domain in `AXLE_STAGING_GUARD_PRODUCTION_HOSTS` so a move never trips it. `www.` and the bare domain already count as the same.
 
 = Does the email log keep personal data? =
 
@@ -99,9 +97,12 @@ It keeps who an email was for and its subject, and the message only if you turn 
 == Screenshots ==
 
 1. The coloured admin bar on a staging copy.
-2. Tools > Axle Staging Guard with the email log.
+2. Tools > Staging Guard with the email log.
 
 == Changelog ==
+
+= 2.0.1 =
+* Fix: label the Tools menu item "Staging Guard"
 
 = 2.0.0 =
 * Changed (breaking change): rename to Axle Staging Guard for WordPress.org

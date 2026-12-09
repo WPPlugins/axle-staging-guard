@@ -11,12 +11,22 @@ use AryanX\Axle\StagingGuard\Admin\AdminBar;
 use AryanX\Axle\StagingGuard\Admin\LockNotice;
 use AryanX\Axle\StagingGuard\Admin\SettingsPage;
 use AryanX\Axle\StagingGuard\Cli\Command;
+use AryanX\Axle\StagingGuard\Cli\GateCommand;
+use AryanX\Axle\StagingGuard\Cli\HoldCommand;
+use AryanX\Axle\StagingGuard\Cli\LinkCommand;
+use AryanX\Axle\StagingGuard\Cli\TestModeCommand;
+use AryanX\Axle\StagingGuard\Cron\Hold;
+use AryanX\Axle\StagingGuard\Cron\Log as CronLog;
+use AryanX\Axle\StagingGuard\Cron\Tasks;
+use AryanX\Axle\StagingGuard\Gate\Gate;
+use AryanX\Axle\StagingGuard\Gate\Links;
 use AryanX\Axle\StagingGuard\Health\SiteHealth;
 use AryanX\Axle\StagingGuard\Http\Guard as HttpGuard;
 use AryanX\Axle\StagingGuard\Http\Log as HttpLog;
 use AryanX\Axle\StagingGuard\Mail\Guard;
 use AryanX\Axle\StagingGuard\Mail\Log;
 use AryanX\Axle\StagingGuard\Search\Robots;
+use AryanX\Axle\StagingGuard\TestMode\Recipe;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -65,6 +75,27 @@ final class Plugin {
 	private HttpGuard $http;
 
 	/**
+	 * The password gate.
+	 *
+	 * @var Gate
+	 */
+	private Gate $gate;
+
+	/**
+	 * Holds scheduled tasks.
+	 *
+	 * @var Hold
+	 */
+	private Hold $hold;
+
+	/**
+	 * The test-mode recipe.
+	 *
+	 * @var Recipe
+	 */
+	private Recipe $test_mode;
+
+	/**
 	 * Runs once when the plugin is activated.
 	 *
 	 * A fresh install starts with outgoing requests set to "log only": nothing
@@ -106,6 +137,9 @@ final class Plugin {
 		$this->environment = new Environment( $this->settings );
 		$this->mail        = new Guard( $this->settings, $this->environment, new Log( $this->settings ) );
 		$this->http        = new HttpGuard( $this->settings, $this->environment, new HttpLog( $this->mail->log() ) );
+		$this->gate        = new Gate( $this->settings, $this->environment, new Links( $this->settings ) );
+		$this->hold        = new Hold( $this->settings, new Tasks( $this->settings ), new CronLog( $this->mail->log() ) );
+		$this->test_mode   = new Recipe( $this->settings, $this->environment );
 	}
 
 	/**
@@ -124,20 +158,32 @@ final class Plugin {
 		$services = array(
 			$this->mail->log(),
 			$this->http->log(),
-			new SettingsPage( $this->settings, $this->environment, $this->mail, $this->http ),
-			new SiteHealth( $this->settings, $this->environment, $this->mail, $this->http ),
+			$this->hold->log(),
+			$this->gate->links(),
+			new SettingsPage( $this->settings, $this->environment, $this->mail, $this->http, $this->gate, $this->hold, $this->test_mode ),
+			new SiteHealth( $this->settings, $this->environment, $this->mail, $this->http, $this->gate, $this->hold, $this->test_mode ),
 			new LockNotice( $this->environment ),
-			new Abilities( $this->settings, $this->environment, $this->mail, $this->http ),
+			new Abilities( $this->settings, $this->environment, $this->mail, $this->http, $this->gate, $this->hold, $this->test_mode ),
 		);
 
 		if ( $this->environment->is_guarded() ) {
 			$services[] = $this->mail;
 			$services[] = $this->http;
+			$services[] = $this->hold;
+			// Switches the ticked items to test mode on the first request on this copy. Never registered on the live site.
+			$services[] = $this->test_mode;
+			// Registered while guarded only. The gate then checks the switch and the password itself.
+			if ( $this->settings->get( 'gate_enabled' ) || has_filter( 'axle_staging_guard_gate_enabled' ) ) {
+				$services[] = $this->gate;
+			}
 			$services[] = new AdminBar( $this->environment, $this->mail );
 			if ( $this->settings->get( 'noindex' ) ) {
 				$services[] = new Robots();
 			}
 		}
+
+		// Shared with the other Axle plugins through AxleUi::environment_type(). Registered everywhere: the answer is "production" on the live site.
+		add_filter( 'axle_environment_type', array( $this->environment, 'publish_type' ) );
 
 		foreach ( $services as $service ) {
 			$service->register();
@@ -145,6 +191,10 @@ final class Plugin {
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'axle-staging-guard', new Command( $this->settings, $this->environment, $this->mail, $this->http ) );
+			\WP_CLI::add_command( 'axle-staging-guard gate', new GateCommand( $this->settings, $this->gate ) );
+			\WP_CLI::add_command( 'axle-staging-guard gate link', new LinkCommand( $this->gate ) );
+			\WP_CLI::add_command( 'axle-staging-guard hold', new HoldCommand( $this->settings, $this->hold ) );
+			\WP_CLI::add_command( 'axle-staging-guard test-mode', new TestModeCommand( $this->test_mode, $this->environment ) );
 		}
 	}
 }

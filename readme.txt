@@ -1,10 +1,10 @@
 === Axle Staging Guard ===
 Contributors: aryanjasala
-Tags: staging, environment, email, noindex, api
+Tags: staging, disable emails, email, noindex, environment
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,7 @@ Axle Staging Guard prevents all of these, on every copy that is not the live sit
 * Lists every scheduled task (WP-Cron and Action Scheduler) with its owner and next run, and holds the ones you tick on staging, such as a weekly newsletter export, a subscription renewal or a webhook delivery. Tasks that look risky are ticked for you, but nothing is held until you save. A held task is listed with when it was due, never dropped silently, and you can run it once by hand. WordPress's own clean-up and privacy tasks cannot be held.
 * Switches payment and mail plugins to test mode by itself on every copy. On the live site you tick what to switch (WooPayments, Stripe for WooCommerce, PayPal Payments, Gravity Forms Stripe Add-On, WP Mail SMTP). The choice is saved in the database, does nothing on the live site and travels with every copy. On the first request on a copy each ticked item switches to test mode once, the old value is kept, a notice on Tools > Staging Guard lists what changed, and each item has an Undo. Only that one setting changes: no plugin is activated or deactivated. After the switch the copy reads the mode back the way the plugin reads it, and says so plainly when a plugin is still live.
 * Catches a staging database on the live site. When a copy's database is pushed to live (a host's "push to live", WP Staging Pro, WP Migrate) or a copy's backup is restored there, the first request on live names what came with it: payment plugins in test mode, WP Mail SMTP sending nothing, "Discourage search engines", the copy's password gate and held tasks. Tools > Staging Guard and Site Health show them, and one click puts the live values back, with Undo.
+* Lists what changed on a copy since it was made: settings, plugins, the theme, roles and the pages and Site Editor items edited since. Values are shown only for plain settings, and anything that looks like a key, token or password is named and never shown. The changes come out as a list of WP-CLI commands for the live site, which you read and run yourself.
 * Adds Site Health checks that warn when email from a staging copy could still reach real people, when staging copies of the live site would not be detected, when a staging copy is open to anyone, and when tasks that look risky still run.
 * Has a Help tab on every screen and works with the keyboard and screen readers.
 
@@ -87,8 +88,11 @@ Fix the email behaviour per environment, so a database copy cannot change it:
 * `wp axle-staging-guard gate link create "For Priya" --days=7`, `gate link list` and `gate link revoke <id>` manage share links.
 * `wp axle-staging-guard test-mode list`, `test-mode tick <id>`, `test-mode untick <id>`, `test-mode run` and `test-mode undo <id>` manage the test-mode recipe. On the live site, `test-mode restore-live` puts back the live values of test-mode settings a copy left there.
 * `wp axle-staging-guard hold list`, `hold add <hook>`, `hold remove <hook>`, `hold run <hook>` and `hold log` manage held scheduled tasks.
+* `wp axle-staging-guard changes list`, `changes script` and `changes start-over` list what changed on a copy and print the commands for the live site.
 
 **Try it before you install.** [try.axlewp.com/axle-staging-guard](https://try.axlewp.com/axle-staging-guard) opens a private WordPress in your browser with this plugin and some demo content.
+
+**Every hook, WP-CLI command and constant** is in the [guide on axlewp.com](https://axlewp.com/docs/axle-staging-guard/).
 
 == Frequently Asked Questions ==
 
@@ -162,6 +166,10 @@ Yes. The tick list lives in the database, so a new copy of the live database bri
 
 Requests that one Axle plugin makes to its own site (Smoke Test, Runtime Doctor, Wayback) carry a signed header that lets them through the gate and nothing else. Outside monitors still need an IP address or path you list.
 
+= How do I see what I changed on staging so I can repeat it on live? =
+
+Open Tools > Staging Guard > Changes. On its first request a copy notes its settings, plugins, theme and roles, and the tab lists what is different now, plus the pages and Site Editor items edited since. Only a short hash of each setting is kept, never its value, and a name that looks like a key, token or password is listed without its value. "Take them to the live site" is a list of WP-CLI commands for plain settings and plugin switches. Nothing runs from the screen. Content, Site Editor items, secrets and plugin installs are comments for you to carry by hand. A fresh copy of the live site starts the list over by itself.
+
 = Does it hold WooCommerce subscription renewals and webhooks? =
 
 Yes. Renewals, webhook deliveries, AutomateWoo workflows and many mailers run through Action Scheduler, not WP-Cron. Their hooks are listed on Tools > Staging Guard > Scheduled tasks with how many actions are waiting. A held one is left out when Action Scheduler picks its next batch, so its actions stay pending and never start, and the rest of the queue runs as usual. Nothing in Action Scheduler's tables is changed. It needs Action Scheduler 3.4 or later.
@@ -204,6 +212,9 @@ Code that does not go through the WordPress HTTP API: a PHP SDK that opens its o
 6. The Logs tab: stopped email, the tools and stopped outgoing calls.
 
 == Changelog ==
+
+= 2.4.0 =
+* New: list what changed on a copy since it came from live
 
 = 2.3.0 =
 * New: catch a staging database on the live site and put live back in one click
